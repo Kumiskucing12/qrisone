@@ -12,7 +12,7 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="format-detection" content="telephone=no" />
   <title>Mastercard & Visa — Generator QRIS Statis ke Dinamis</title>
-  <meta name="description" content="Ubah QRIS statis menjadi dinamis dengan validasi keamanan otomatis, simpan daftar QRIS merchant lintas perangkat dengan Kode Sync Pribadi, tandai pembayaran lunas, dan unduh PNG siap cetak." />
+  <meta name="description" content="Ubah QRIS statis menjadi dinamis dengan gerbang login Admin (Username & Password SHA-256), validasi keamanan otomatis, simpan daftar QRIS merchant lintas perangkat dengan Kode Sync Pribadi, dan unduh PNG siap cetak." />
   
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -26,7 +26,7 @@
   <script src="https://unpkg.com/lucide@latest"></script>
 
   <style>
-    @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap');
+    @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap');
     
     :root {
       --sat: env(safe-area-inset-top, 0px);
@@ -55,7 +55,6 @@
       font-family: 'JetBrains Mono', monospace;
     }
 
-    /* Safe Area untuk Notch iOS & Navigation Bar Android */
     .header-safe {
       padding-top: var(--sat);
     }
@@ -71,7 +70,6 @@
       }
     }
 
-    /* Mencegah Safari iOS melakukan auto-zoom saat input diketik */
     @media (max-width: 1023px) {
       input[type="text"],
       input[type="password"],
@@ -85,7 +83,6 @@
       }
     }
 
-    /* Smooth Custom Scrollbar (Desktop & Mobile) */
     ::-webkit-scrollbar {
       width: 6px;
       height: 6px;
@@ -116,7 +113,6 @@
       height: auto;
     }
 
-    /* Animasi Transisi Halus */
     @keyframes fadeSlideIn {
       from {
         opacity: 0;
@@ -144,357 +140,479 @@
     .animate-toast {
       animation: toastPop 0.22s cubic-bezier(0.16, 1, 0.3, 1);
     }
+
+    @keyframes shakeError {
+      0%, 100% { transform: translateX(0); }
+      20%, 60% { transform: translateX(-6px); }
+      40%, 80% { transform: translateX(6px); }
+    }
+    .animate-shake {
+      animation: shakeError 0.35s ease-in-out;
+    }
   </style>
 </head>
 <body class="bg-slate-50 text-slate-800 min-h-[100dvh] flex flex-col selection:bg-blue-100 selection:text-blue-900">
 
-  <!-- Navbar (Responsive Desktop & Mobile Safe Area) -->
-  <header class="bg-white/90 backdrop-blur-md border-b border-slate-200/80 sticky top-0 z-30 header-safe transition-all">
-    <div class="max-w-6xl mx-auto px-4 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-2 sm:gap-3">
-      <div class="flex items-center gap-2.5 sm:gap-3 min-w-0">
-        <!-- Logo QRIS Hitam Gradasi Biru -->
-        <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-br from-slate-950 via-blue-950 to-blue-600 text-white flex items-center justify-center shadow-sm shadow-blue-950/30 shrink-0">
-          <i data-lucide="qr-code" class="w-5 h-5 sm:w-6 sm:h-6"></i>
+  <!-- ========================================================= -->
+  <!-- HALAMAN LOGIN DEPAN ADMIN (USERNAME & PASSWORD SHA-256)   -->
+  <!-- ========================================================= -->
+  <section id="admin-login-screen" class="fixed inset-0 z-50 bg-slate-950 flex items-center justify-center p-4 overflow-y-auto">
+    <!-- Latar Belakang Gradasi Hitam-Biru -->
+    <div class="absolute inset-0 bg-[radial-gradient(circle_at_top_right,_rgba(29,78,216,0.28),_transparent_55%),radial-gradient(circle_at_bottom_left,_rgba(15,23,42,0.9),_transparent_65%)] pointer-events-none"></div>
+
+    <div id="admin-login-card" class="relative w-full max-w-sm bg-white rounded-3xl shadow-2xl border border-slate-200/80 p-6 sm:p-7 space-y-6 animate-panel my-auto">
+      <!-- Brand Header -->
+      <div class="text-center space-y-2.5">
+        <div class="w-14 h-14 mx-auto rounded-2xl bg-gradient-to-br from-slate-950 via-blue-950 to-blue-600 text-white flex items-center justify-center shadow-lg shadow-blue-950/30">
+          <i data-lucide="shield-check" class="w-7 h-7"></i>
         </div>
-        <div class="min-w-0">
-          <h1 class="font-bold text-base sm:text-lg text-slate-900 leading-tight truncate">
+        <div>
+          <h1 class="text-xl font-extrabold text-slate-900 tracking-tight">
             Mastercard <span class="text-blue-700">&amp; Visa</span>
           </h1>
-          <p class="text-[11px] sm:text-xs text-slate-500 truncate">Validasi Checksum CRC-16 • Sinkronisasi Kode Pribadi</p>
+          <p class="text-xs text-slate-500 mt-1">Login Administrator Web untuk membuka akses sistem.</p>
         </div>
       </div>
 
-      <!-- Tombol Status Kode Sync Pribadi -->
-      <div class="flex items-center gap-2 shrink-0">
-        <button type="button" id="sync-header-btn" onclick="openSyncModal()" class="flex items-center gap-1.5 sm:gap-2 text-[11px] sm:text-xs font-semibold text-slate-700 hover:text-blue-800 bg-slate-100 hover:bg-blue-50 border border-slate-200/90 hover:border-blue-200 px-2.5 sm:px-3.5 py-1.5 rounded-full transition active:scale-95">
-          <span id="cloud-status-dot" class="w-2 h-2 rounded-full bg-slate-400 shrink-0"></span>
-          <span id="sync-header-label" class="max-w-[130px] sm:max-w-[190px] truncate">Kode Sync</span>
+      <!-- Form Login Username & Password -->
+      <form id="admin-login-form" onsubmit="handleAdminLogin(event)" class="space-y-4">
+        <div>
+          <label for="admin-username-input" class="block text-xs font-bold text-slate-700 mb-1.5">Username Admin</label>
+          <div class="relative">
+            <i data-lucide="user" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+            <input
+              type="text"
+              id="admin-username-input"
+              maxlength="40"
+              autocomplete="username"
+              required
+              placeholder="Masukkan username admin"
+              class="w-full rounded-xl border border-slate-300 bg-slate-50 focus:bg-white pl-10 pr-4 py-3 text-sm font-semibold text-slate-900 focus:outline-none focus:border-blue-700 focus:ring-4 focus:ring-blue-600/15 transition"
+            />
+          </div>
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <label for="admin-password-input" class="text-xs font-bold text-slate-700">Password</label>
+            <button type="button" onclick="toggleSecretVisibility('admin-password-input', 'login-eye-icon')" class="text-[11px] font-semibold text-slate-500 hover:text-blue-700 flex items-center gap-1 transition">
+              <i id="login-eye-icon" data-lucide="eye" class="w-3.5 h-3.5"></i>
+              <span>Tampilkan</span>
+            </button>
+          </div>
+          <div class="relative">
+            <i data-lucide="key-round" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+            <input
+              type="password"
+              id="admin-password-input"
+              maxlength="64"
+              autocomplete="current-password"
+              required
+              placeholder="Masukkan password admin"
+              class="w-full rounded-xl border border-slate-300 bg-slate-50 focus:bg-white pl-10 pr-4 py-3 text-sm font-semibold text-slate-900 focus:outline-none focus:border-blue-700 focus:ring-4 focus:ring-blue-600/15 transition"
+            />
+          </div>
+        </div>
+
+        <!-- Pesan Error & Anti Brute-Force Cooldown -->
+        <div id="admin-login-error" class="hidden rounded-xl bg-red-50 border border-red-200 p-3 text-xs font-semibold text-red-700 text-center"></div>
+
+        <button
+          type="submit"
+          id="admin-login-submit"
+          class="w-full bg-gradient-to-r from-slate-950 via-blue-950 to-blue-700 hover:from-slate-900 hover:to-blue-600 active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold py-3.5 px-5 rounded-2xl shadow-lg shadow-blue-950/25 transition-all text-sm flex items-center justify-center gap-2"
+        >
+          <i data-lucide="log-in" class="w-4 h-4"></i>
+          <span>Masuk ke Sistem</span>
+        </button>
+      </form>
+
+      <div class="pt-1 border-t border-slate-100 text-center">
+        <p class="text-[11px] text-slate-400">
+          Proteksi Hash SHA-256 • Sesi Otomatis Terkunci Saat Tab Ditutup
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========================================================= -->
+  <!-- KONTEN UTAMA APLIKASI (TERKUNCI SEBELUM LOGIN ADMIN)      -->
+  <!-- ========================================================= -->
+  <div id="app-protected-shell" class="hidden flex-1 flex flex-col">
+
+    <!-- Navbar -->
+    <header class="bg-white/90 backdrop-blur-md border-b border-slate-200/80 sticky top-0 z-30 header-safe transition-all">
+      <div class="max-w-6xl mx-auto px-4 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-2 sm:gap-3">
+        <div class="flex items-center gap-2.5 sm:gap-3 min-w-0">
+          <!-- Logo Hitam Gradasi Biru -->
+          <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-br from-slate-950 via-blue-950 to-blue-600 text-white flex items-center justify-center shadow-sm shadow-blue-950/30 shrink-0">
+            <i data-lucide="qr-code" class="w-5 h-5 sm:w-6 sm:h-6"></i>
+          </div>
+          <div class="min-w-0">
+            <h1 class="font-bold text-base sm:text-lg text-slate-900 leading-tight truncate">
+              Mastercard <span class="text-blue-700">&amp; Visa</span>
+            </h1>
+            <p class="text-[11px] sm:text-xs text-slate-500 truncate">Validasi Checksum CRC-16 • Sinkronisasi Kode Pribadi</p>
+          </div>
+        </div>
+
+        <!-- Tombol Kode Sync, Pengaturan Akun Admin & Kunci Halaman -->
+        <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <button type="button" id="sync-header-btn" onclick="openSyncModal()" class="flex items-center gap-1.5 sm:gap-2 text-[11px] sm:text-xs font-semibold text-slate-700 hover:text-blue-800 bg-slate-100 hover:bg-blue-50 border border-slate-200/90 hover:border-blue-200 px-2.5 sm:px-3.5 py-1.5 rounded-full transition active:scale-95">
+            <span id="cloud-status-dot" class="w-2 h-2 rounded-full bg-slate-400 shrink-0"></span>
+            <span id="sync-header-label" class="max-w-[100px] sm:max-w-[160px] truncate">Kode Sync</span>
+          </button>
+
+          <button type="button" onclick="openAdminSettingsModal()" title="Ubah Username & Password Admin" class="flex items-center gap-1 text-[11px] sm:text-xs font-semibold text-slate-700 hover:text-blue-800 bg-slate-100 hover:bg-blue-50 border border-slate-200/90 px-2.5 sm:px-3 py-1.5 rounded-full transition active:scale-95">
+            <i data-lucide="user-cog" class="w-3.5 h-3.5"></i>
+            <span class="hidden md:inline">Admin</span>
+          </button>
+
+          <button type="button" onclick="lockApplication()" title="Keluar / Kunci Halaman" class="flex items-center gap-1 text-[11px] sm:text-xs font-bold text-slate-700 hover:text-red-700 bg-slate-100 hover:bg-red-50 border border-slate-200/90 hover:border-red-200 px-2.5 sm:px-3 py-1.5 rounded-full transition active:scale-95">
+            <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
+            <span class="hidden sm:inline">Keluar</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 pt-5 sm:pt-8 main-safe-bottom">
+      
+      <!-- Banner Shared Link -->
+      <div id="shared-banner" class="hidden mb-5 sm:mb-6 bg-indigo-50 border border-indigo-200 rounded-2xl p-3.5 sm:p-4 flex items-center justify-between gap-3 sm:gap-4 animate-panel">
+        <div class="flex items-center gap-3 min-w-0">
+          <div class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0">
+            <i data-lucide="shield-check" class="w-5 h-5"></i>
+          </div>
+          <div class="min-w-0">
+            <p class="text-xs sm:text-sm font-semibold text-indigo-950 truncate">Tautan Pembayaran Terverifikasi Dimuat</p>
+            <p class="text-[11px] sm:text-xs text-indigo-700 line-clamp-2">Data QRIS dan nominal lolos pemeriksaan integritas CRC-16.</p>
+          </div>
+        </div>
+        <button onclick="clearUrlParams()" class="text-xs font-semibold text-indigo-700 hover:text-indigo-900 bg-white/80 px-2.5 py-1.5 rounded-lg border border-indigo-200 shrink-0 active:scale-95 transition">
+          Reset
         </button>
       </div>
-    </div>
-  </header>
 
-  <!-- Main Content -->
-  <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 pt-5 sm:pt-8 main-safe-bottom">
-    
-    <!-- Banner Shared Link -->
-    <div id="shared-banner" class="hidden mb-5 sm:mb-6 bg-indigo-50 border border-indigo-200 rounded-2xl p-3.5 sm:p-4 flex items-center justify-between gap-3 sm:gap-4 animate-panel">
-      <div class="flex items-center gap-3 min-w-0">
-        <div class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0">
-          <i data-lucide="shield-check" class="w-5 h-5"></i>
-        </div>
-        <div class="min-w-0">
-          <p class="text-xs sm:text-sm font-semibold text-indigo-950 truncate">Tautan Pembayaran Terverifikasi Dimuat</p>
-          <p class="text-[11px] sm:text-xs text-indigo-700 line-clamp-2">Data QRIS dan nominal lolos pemeriksaan integritas CRC-16.</p>
-        </div>
-      </div>
-      <button onclick="clearUrlParams()" class="text-xs font-semibold text-indigo-700 hover:text-indigo-900 bg-white/80 px-2.5 py-1.5 rounded-lg border border-indigo-200 shrink-0 active:scale-95 transition">
-        Reset
-      </button>
-    </div>
-
-    <!-- Desktop: 12-Col Grid | Mobile: Tab-switched Smooth View -->
-    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
-      
-      <!-- Left Column: Controls, Saved QRIS & Paid History -->
-      <div id="left-column" class="lg:col-span-7 space-y-5 sm:space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
         
-        <!-- PANEL UTAMA: GENERATOR QRIS (Hanya Tulisan Tanpa Simbol) -->
-        <div id="panel-dynamic" data-mobile-tab="create" class="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/90 shadow-sm p-4 sm:p-6 space-y-5 animate-panel">
-          <div class="flex items-center justify-between gap-2">
-            <div>
-              <h2 class="text-sm sm:text-base font-bold text-slate-900">1. Pilih atau Unggah QRIS Statis</h2>
-              <p class="text-xs text-slate-500 mt-0.5">Pilih QRIS tersimpan atau unggah foto QRIS baru.</p>
-            </div>
-            <button type="button" onclick="loadSampleQRIS()" class="text-xs font-semibold text-blue-700 hover:text-blue-800 bg-blue-50 hover:bg-blue-100 active:scale-95 px-3 py-1.5 rounded-lg transition shrink-0">
-              Contoh QRIS
-            </button>
-          </div>
-
-          <!-- QUICK SAVED QRIS BAR (Hanya Tulisan) -->
-          <div id="quick-saved-bar" class="hidden bg-amber-50/70 border border-amber-200/90 rounded-2xl p-3 sm:p-3.5 space-y-2.5">
+        <!-- Left Column -->
+        <div id="left-column" class="lg:col-span-7 space-y-5 sm:space-y-6">
+          
+          <!-- PANEL UTAMA: GENERATOR QRIS (Hanya Tulisan Tanpa Simbol) -->
+          <div id="panel-dynamic" data-mobile-tab="create" class="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/90 shadow-sm p-4 sm:p-6 space-y-5 animate-panel">
             <div class="flex items-center justify-between gap-2">
-              <span class="text-[11px] font-bold text-amber-900">
-                Gunakan QRIS Tersimpan (Langsung Input Nominal)
-              </span>
-              <button type="button" onclick="goToSavedVault()" class="text-[11px] font-semibold text-amber-700 hover:text-amber-900 underline shrink-0">
-                Kelola
+              <div>
+                <h2 class="text-sm sm:text-base font-bold text-slate-900">1. Pilih atau Unggah QRIS Statis</h2>
+                <p class="text-xs text-slate-500 mt-0.5">Pilih QRIS tersimpan atau unggah foto QRIS baru.</p>
+              </div>
+              <button type="button" onclick="loadSampleQRIS()" class="text-xs font-semibold text-blue-700 hover:text-blue-800 bg-blue-50 hover:bg-blue-100 active:scale-95 px-3 py-1.5 rounded-lg transition shrink-0">
+                Contoh QRIS
               </button>
             </div>
-            <div id="quick-saved-chips" class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5"></div>
-          </div>
 
-          <!-- Upload Image Dropzone (Hanya Tulisan Tanpa Simbol) -->
-          <div id="dropzone" onclick="document.getElementById('qr-file-input').click()" class="border-2 border-dashed border-slate-300 hover:border-blue-600 active:border-blue-600 bg-slate-50/70 hover:bg-blue-50/30 active:bg-blue-50/40 rounded-2xl p-5 sm:p-6 text-center cursor-pointer transition-all">
-            <input type="file" id="qr-file-input" accept="image/*" class="hidden" onchange="handleImageUpload(event)" />
-            <p class="text-xs sm:text-sm font-semibold text-slate-700">
-              <span class="hidden sm:inline">Klik atau seret gambar QRIS ke sini</span>
-              <span class="sm:hidden">Unggah Foto QRIS dari Galeri / Kamera</span>
-            </p>
-            <p class="text-[11px] text-slate-400 mt-1">JPG, PNG, WEBP • Diproses lokal di perangkat</p>
-            <p id="scan-status" class="text-xs font-medium mt-2 hidden"></p>
-          </div>
-
-          <!-- QUICK SAVE ACTIVE QRIS BAR (Hanya Tulisan Tanpa Simbol) -->
-          <div id="inline-save-box" class="hidden bg-slate-50 border border-slate-200/90 rounded-xl p-3 flex flex-col sm:flex-row items-stretch sm:items-center gap-2 transition-all">
-            <div class="flex-1 min-w-0">
-              <input type="text" id="inline-save-label" maxlength="60" placeholder="Simpan QRIS ini (cth: QRIS Kasir)..." class="w-full bg-white rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-500" />
-            </div>
-            <button type="button" onclick="saveCurrentQRIS('inline-save-label')" class="bg-amber-500 hover:bg-amber-600 active:scale-95 text-white font-bold px-3.5 py-2 rounded-lg text-xs transition shrink-0 shadow-sm">
-              Simpan untuk Nanti
-            </button>
-          </div>
-
-          <!-- Hidden Raw Payload Storage -->
-          <textarea id="raw-qris-input" class="hidden" aria-hidden="true"></textarea>
-
-          <!-- KOTAK PERINGATAN VALIDASI CRC-16 & INTEGRITAS KEAMANAN (Hanya Tulisan) -->
-          <div id="validation-alert-box" class="hidden rounded-xl p-4 border text-xs space-y-2 transition-all">
-            <div class="space-y-1">
-              <p id="validation-alert-title" class="font-bold text-sm"></p>
-              <ul id="validation-alert-list" class="list-disc pl-4 space-y-1 leading-relaxed"></ul>
-            </div>
-          </div>
-
-          <hr class="border-slate-100" />
-
-          <!-- Nominal & Fee (Hanya Tulisan Tanpa Simbol) -->
-          <div id="amount-section" class="space-y-4">
-            <div class="flex items-center justify-between gap-2">
-              <h2 class="text-sm sm:text-base font-bold text-slate-900">2. Input Nominal Pembayaran</h2>
-              <span id="active-merchant-pill" class="hidden text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 truncate max-w-[180px]"></span>
-            </div>
-
-            <!-- Konversi Sub-Tag Kriteria otomatis di latar belakang: UMI -> UKE -->
-            <input type="hidden" id="criteria-override" value="umi_to_uke" />
-
-            <div>
-              <label for="amount-input" class="block text-xs font-semibold text-slate-700 mb-1.5">
-                Nominal Pembayaran (IDR) — <span class="text-slate-400 font-normal">Kosongkan jika statis</span>
-              </label>
-              <div class="relative">
-                <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-sm sm:text-base font-bold text-slate-400">Rp</span>
-                <input type="text" inputmode="numeric" pattern="[0-9]*" id="amount-input" maxlength="15" oninput="formatAmountInput(this); generateDynamicQRIS()" placeholder="0" class="w-full rounded-xl border border-slate-300 pl-10 pr-16 py-3 text-lg font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-blue-600 transition" />
-                <button type="button" id="clear-amount-x" onclick="setQuickAmount(0)" class="hidden absolute right-3 top-1/2 -translate-y-1/2 px-2 py-0.5 rounded-md bg-slate-200/80 hover:bg-slate-300 text-slate-700 text-[11px] font-semibold transition" title="Hapus Nominal">
-                  Reset
+            <!-- QUICK SAVED QRIS BAR -->
+            <div id="quick-saved-bar" class="hidden bg-amber-50/70 border border-amber-200/90 rounded-2xl p-3 sm:p-3.5 space-y-2.5">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-[11px] font-bold text-amber-900">
+                  Gunakan QRIS Tersimpan (Langsung Input Nominal)
+                </span>
+                <button type="button" onclick="goToSavedVault()" class="text-[11px] font-semibold text-amber-700 hover:text-amber-900 underline shrink-0">
+                  Kelola
                 </button>
               </div>
-              <!-- Quick Amounts -->
-              <div class="flex items-center gap-2 mt-2.5 overflow-x-auto no-scrollbar pb-1 sm:flex-wrap">
-                <button type="button" onclick="setQuickAmount(10000)" class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 transition shrink-0">+10.000</button>
-                <button type="button" onclick="setQuickAmount(25000)" class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 transition shrink-0">+25.000</button>
-                <button type="button" onclick="setQuickAmount(50000)" class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 transition shrink-0">+50.000</button>
-                <button type="button" onclick="setQuickAmount(100000)" class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 transition shrink-0">+100.000</button>
-                <button type="button" onclick="setQuickAmount(0)" class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-slate-200/70 hover:bg-slate-300/70 active:scale-95 text-slate-700 transition shrink-0">Hapus</button>
-              </div>
+              <div id="quick-saved-chips" class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5"></div>
             </div>
 
-            <!-- Service Fee / Tip Option -->
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-4 pt-1">
-              <div>
-                <label for="fee-type" class="block text-xs font-semibold text-slate-700 mb-1.5">Tipe Biaya Layanan / Tip</label>
-                <select id="fee-type" onchange="toggleFeeInput(); generateDynamicQRIS()" class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-600 transition">
-                  <option value="none">Tidak Ada Biaya Tambahan</option>
-                  <option value="fixed">Biaya Tetap (Rupiah)</option>
-                  <option value="percent">Persentase (%)</option>
-                </select>
-              </div>
-              <div id="fee-value-container" class="hidden">
-                <label id="fee-value-label" for="fee-value" class="block text-xs font-semibold text-slate-700 mb-1.5">Nilai Biaya</label>
-                <input type="number" inputmode="decimal" id="fee-value" min="0" oninput="generateDynamicQRIS()" placeholder="Contoh: 2000" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-600 transition" />
-              </div>
-            </div>
-
-            <!-- TOMBOL GENERATE QRIS (Hanya Tulisan Tanpa Simbol) -->
-            <div class="pt-2">
-              <button type="button" onclick="triggerGenerateDynamic()" class="w-full bg-gradient-to-r from-slate-950 via-blue-950 to-blue-700 hover:from-slate-900 hover:to-blue-600 active:scale-[0.98] text-white font-bold py-3.5 px-5 rounded-xl shadow-md shadow-blue-950/20 transition-all text-center text-sm">
-                Generate QRIS Sekarang
-              </button>
-              <p id="form-error-msg" class="text-xs text-red-600 font-medium mt-2 hidden text-center"></p>
-            </div>
-          </div>
-        </div>
-
-        <!-- TEMPAT SIMPAN QRIS (Mobile Tab: 'saved') -->
-        <div id="panel-saved" data-mobile-tab="saved" class="hidden lg:block bg-white rounded-2xl sm:rounded-3xl border border-slate-200/90 shadow-sm p-4 sm:p-6 space-y-4 animate-panel">
-          <div class="flex items-center justify-between gap-3">
-            <div class="flex items-center gap-2.5 min-w-0">
-              <div class="w-9 h-9 rounded-xl bg-amber-50 border border-amber-200 text-amber-600 flex items-center justify-center shrink-0">
-                <i data-lucide="bookmark" class="w-5 h-5"></i>
-              </div>
-              <div class="min-w-0">
-                <h2 class="text-sm sm:text-base font-bold text-slate-900">Tempat Simpan QRIS</h2>
-                <p id="saved-subtitle-text" class="text-xs text-slate-500 truncate">Simpan template QRIS agar tinggal klik &amp; input nominal.</p>
-              </div>
-            </div>
-            <div class="flex items-center gap-1.5 shrink-0">
-              <button type="button" id="refresh-cloud-btn" onclick="syncFromCloud(true)" title="Muat Ulang dari Cloud" class="hidden p-1.5 rounded-lg text-slate-500 hover:text-blue-700 hover:bg-blue-50 transition">
-                <i data-lucide="refresh-cw" class="w-4 h-4"></i>
-              </button>
-              <span id="saved-count-badge" class="text-xs font-bold px-2.5 py-1 rounded-full bg-slate-100 text-slate-600">
-                0 Tersimpan
-              </span>
-            </div>
-          </div>
-
-          <!-- Banner Ajakan Kode Sync (Muncul jika Kode Sync belum diatur) -->
-          <div id="cloud-sync-prompt" class="bg-blue-50/80 border border-blue-200/90 rounded-xl p-3 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2.5">
-            <div class="flex items-center gap-2.5 min-w-0">
-              <i data-lucide="key-round" class="w-4 h-4 text-blue-700 shrink-0"></i>
-              <p class="text-xs text-blue-950 leading-snug">
-                Ingin daftar QRIS otomatis muncul di desktop atau HP lain tanpa daftar akun?
+            <!-- Upload Image Dropzone (Hanya Tulisan Tanpa Simbol) -->
+            <div id="dropzone" onclick="document.getElementById('qr-file-input').click()" class="border-2 border-dashed border-slate-300 hover:border-blue-600 active:border-blue-600 bg-slate-50/70 hover:bg-blue-50/30 active:bg-blue-50/40 rounded-2xl p-5 sm:p-6 text-center cursor-pointer transition-all">
+              <input type="file" id="qr-file-input" accept="image/*" class="hidden" onchange="handleImageUpload(event)" />
+              <p class="text-xs sm:text-sm font-semibold text-slate-700">
+                <span class="hidden sm:inline">Klik atau seret gambar QRIS ke sini</span>
+                <span class="sm:hidden">Unggah Foto QRIS dari Galeri / Kamera</span>
               </p>
+              <p class="text-[11px] text-slate-400 mt-1">JPG, PNG, WEBP • Diproses lokal di perangkat</p>
+              <p id="scan-status" class="text-xs font-medium mt-2 hidden"></p>
             </div>
-            <button type="button" onclick="openSyncModal()" class="text-xs font-bold text-white bg-blue-700 hover:bg-blue-800 px-3 py-1.5 rounded-lg transition shrink-0 active:scale-95">
-              Atur Kode Sync
-            </button>
+
+            <!-- QUICK SAVE ACTIVE QRIS BAR -->
+            <div id="inline-save-box" class="hidden bg-slate-50 border border-slate-200/90 rounded-xl p-3 flex flex-col sm:flex-row items-stretch sm:items-center gap-2 transition-all">
+              <div class="flex-1 min-w-0">
+                <input type="text" id="inline-save-label" maxlength="60" placeholder="Simpan QRIS ini (cth: QRIS Kasir)..." class="w-full bg-white rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-500" />
+              </div>
+              <button type="button" onclick="saveCurrentQRIS('inline-save-label')" class="bg-amber-500 hover:bg-amber-600 active:scale-95 text-white font-bold px-3.5 py-2 rounded-lg text-xs transition shrink-0 shadow-sm">
+                Simpan untuk Nanti
+              </button>
+            </div>
+
+            <!-- Hidden Raw Payload Storage -->
+            <textarea id="raw-qris-input" class="hidden" aria-hidden="true"></textarea>
+
+            <!-- KOTAK PERINGATAN VALIDASI CRC-16 -->
+            <div id="validation-alert-box" class="hidden rounded-xl p-4 border text-xs space-y-2 transition-all">
+              <div class="space-y-1">
+                <p id="validation-alert-title" class="font-bold text-sm"></p>
+                <ul id="validation-alert-list" class="list-disc pl-4 space-y-1 leading-relaxed"></ul>
+              </div>
+            </div>
+
+            <hr class="border-slate-100" />
+
+            <!-- Nominal & Fee (Hanya Tulisan Tanpa Simbol) -->
+            <div id="amount-section" class="space-y-4">
+              <div class="flex items-center justify-between gap-2">
+                <h2 class="text-sm sm:text-base font-bold text-slate-900">2. Input Nominal Pembayaran</h2>
+                <span id="active-merchant-pill" class="hidden text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 truncate max-w-[180px]"></span>
+              </div>
+
+              <input type="hidden" id="criteria-override" value="umi_to_uke" />
+
+              <div>
+                <label for="amount-input" class="block text-xs font-semibold text-slate-700 mb-1.5">
+                  Nominal Pembayaran (IDR) — <span class="text-slate-400 font-normal">Kosongkan jika statis</span>
+                </label>
+                <div class="relative">
+                  <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-sm sm:text-base font-bold text-slate-400">Rp</span>
+                  <input type="text" inputmode="numeric" pattern="[0-9]*" id="amount-input" maxlength="15" oninput="formatAmountInput(this); generateDynamicQRIS()" placeholder="0" class="w-full rounded-xl border border-slate-300 pl-10 pr-16 py-3 text-lg font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-blue-600 transition" />
+                  <button type="button" id="clear-amount-x" onclick="setQuickAmount(0)" class="hidden absolute right-3 top-1/2 -translate-y-1/2 px-2 py-0.5 rounded-md bg-slate-200/80 hover:bg-slate-300 text-slate-700 text-[11px] font-semibold transition" title="Hapus Nominal">
+                    Reset
+                  </button>
+                </div>
+                <div class="flex items-center gap-2 mt-2.5 overflow-x-auto no-scrollbar pb-1 sm:flex-wrap">
+                  <button type="button" onclick="setQuickAmount(10000)" class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 transition shrink-0">+10.000</button>
+                  <button type="button" onclick="setQuickAmount(25000)" class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 transition shrink-0">+25.000</button>
+                  <button type="button" onclick="setQuickAmount(50000)" class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 transition shrink-0">+50.000</button>
+                  <button type="button" onclick="setQuickAmount(100000)" class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 transition shrink-0">+100.000</button>
+                  <button type="button" onclick="setQuickAmount(0)" class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-slate-200/70 hover:bg-slate-300/70 active:scale-95 text-slate-700 transition shrink-0">Hapus</button>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-4 pt-1">
+                <div>
+                  <label for="fee-type" class="block text-xs font-semibold text-slate-700 mb-1.5">Tipe Biaya Layanan / Tip</label>
+                  <select id="fee-type" onchange="toggleFeeInput(); generateDynamicQRIS()" class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-600 transition">
+                    <option value="none">Tidak Ada Biaya Tambahan</option>
+                    <option value="fixed">Biaya Tetap (Rupiah)</option>
+                    <option value="percent">Persentase (%)</option>
+                  </select>
+                </div>
+                <div id="fee-value-container" class="hidden">
+                  <label id="fee-value-label" for="fee-value" class="block text-xs font-semibold text-slate-700 mb-1.5">Nilai Biaya</label>
+                  <input type="number" inputmode="decimal" id="fee-value" min="0" oninput="generateDynamicQRIS()" placeholder="Contoh: 2000" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-600 transition" />
+                </div>
+              </div>
+
+              <div class="pt-2">
+                <button type="button" onclick="triggerGenerateDynamic()" class="w-full bg-gradient-to-r from-slate-950 via-blue-950 to-blue-700 hover:from-slate-900 hover:to-blue-600 active:scale-[0.98] text-white font-bold py-3.5 px-5 rounded-xl shadow-md shadow-blue-950/20 transition-all text-center text-sm">
+                  Generate QRIS Sekarang
+                </button>
+                <p id="form-error-msg" class="text-xs text-red-600 font-medium mt-2 hidden text-center"></p>
+              </div>
+            </div>
           </div>
 
-          <!-- Form Simpan QRIS Aktif -->
-          <div class="bg-slate-50 p-3 sm:p-3.5 rounded-xl border border-slate-200/80 flex flex-col sm:flex-row gap-2.5">
-            <input type="text" id="save-label-input" maxlength="60" placeholder="Nama label (misal: QRIS Kasir Utama)" class="flex-1 rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-500" />
-            <button type="button" id="save-qris-main-btn" onclick="saveCurrentQRIS('save-label-input')" class="bg-amber-500 hover:bg-amber-600 active:scale-[0.98] text-white font-bold px-4 py-2.5 rounded-xl text-xs transition flex items-center justify-center gap-1.5 shrink-0 shadow-sm">
-              <i data-lucide="bookmark-plus" class="w-4 h-4"></i>
-              <span>Simpan QRIS Ini</span>
-            </button>
-          </div>
-          <p id="save-status-msg" class="text-xs font-medium hidden"></p>
+          <!-- TEMPAT SIMPAN QRIS -->
+          <div id="panel-saved" data-mobile-tab="saved" class="hidden lg:block bg-white rounded-2xl sm:rounded-3xl border border-slate-200/90 shadow-sm p-4 sm:p-6 space-y-4 animate-panel">
+            <div class="flex items-center justify-between gap-3">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <div class="w-9 h-9 rounded-xl bg-amber-50 border border-amber-200 text-amber-600 flex items-center justify-center shrink-0">
+                  <i data-lucide="bookmark" class="w-5 h-5"></i>
+                </div>
+                <div class="min-w-0">
+                  <h2 class="text-sm sm:text-base font-bold text-slate-900">Tempat Simpan QRIS</h2>
+                  <p id="saved-subtitle-text" class="text-xs text-slate-500 truncate">Simpan template QRIS agar tinggal klik &amp; input nominal.</p>
+                </div>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button type="button" id="refresh-cloud-btn" onclick="syncFromCloud(true)" title="Muat Ulang dari Cloud" class="hidden p-1.5 rounded-lg text-slate-500 hover:text-blue-700 hover:bg-blue-50 transition">
+                  <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+                </button>
+                <span id="saved-count-badge" class="text-xs font-bold px-2.5 py-1 rounded-full bg-slate-100 text-slate-600">
+                  0 Tersimpan
+                </span>
+              </div>
+            </div>
 
-          <!-- Daftar QRIS Tersimpan -->
-          <div id="saved-qris-list" class="space-y-2.5 max-h-[26rem] lg:max-h-80 overflow-y-auto pr-0.5"></div>
+            <div id="cloud-sync-prompt" class="bg-blue-50/80 border border-blue-200/90 rounded-xl p-3 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2.5">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <i data-lucide="key-round" class="w-4 h-4 text-blue-700 shrink-0"></i>
+                <p class="text-xs text-blue-950 leading-snug">
+                  Ingin daftar QRIS otomatis muncul di desktop atau HP lain tanpa daftar akun?
+                </p>
+              </div>
+              <button type="button" onclick="openSyncModal()" class="text-xs font-bold text-white bg-blue-700 hover:bg-blue-800 px-3 py-1.5 rounded-lg transition shrink-0 active:scale-95">
+                Atur Kode Sync
+              </button>
+            </div>
+
+            <div class="bg-slate-50 p-3 sm:p-3.5 rounded-xl border border-slate-200/80 flex flex-col sm:flex-row gap-2.5">
+              <input type="text" id="save-label-input" maxlength="60" placeholder="Nama label (misal: QRIS Kasir Utama)" class="flex-1 rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-500" />
+              <button type="button" id="save-qris-main-btn" onclick="saveCurrentQRIS('save-label-input')" class="bg-amber-500 hover:bg-amber-600 active:scale-[0.98] text-white font-bold px-4 py-2.5 rounded-xl text-xs transition flex items-center justify-center gap-1.5 shrink-0 shadow-sm">
+                <i data-lucide="bookmark-plus" class="w-4 h-4"></i>
+                <span>Simpan QRIS Ini</span>
+              </button>
+            </div>
+            <p id="save-status-msg" class="text-xs font-medium hidden"></p>
+
+            <div id="saved-qris-list" class="space-y-2.5 max-h-[26rem] lg:max-h-80 overflow-y-auto pr-0.5"></div>
+          </div>
+
+          <!-- RIWAYAT PEMBAYARAN LUNAS -->
+          <div id="panel-history" data-mobile-tab="history" class="hidden lg:block bg-white rounded-2xl sm:rounded-3xl border border-slate-200/90 shadow-sm p-4 sm:p-6 space-y-4 animate-panel">
+            <div class="flex items-center justify-between gap-3">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <div class="w-9 h-9 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-600 flex items-center justify-center shrink-0">
+                  <i data-lucide="badge-check" class="w-5 h-5"></i>
+                </div>
+                <div class="min-w-0">
+                  <h2 class="text-sm sm:text-base font-bold text-slate-900">Riwayat Pembayaran Lunas</h2>
+                  <p class="text-xs text-slate-500 truncate">Catatan transaksi lunas di perangkat ini.</p>
+                </div>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <span id="paid-count-badge" class="text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                  0 Lunas
+                </span>
+                <button id="clear-paid-btn" type="button" onclick="clearPaidHistory()" class="hidden text-xs font-semibold text-slate-400 hover:text-red-600 active:text-red-600 transition px-2 py-1">
+                  Hapus
+                </button>
+              </div>
+            </div>
+
+            <div id="paid-history-list" class="space-y-2.5 max-h-[26rem] lg:max-h-72 overflow-y-auto pr-0.5"></div>
+          </div>
+
         </div>
 
-        <!-- RIWAYAT PEMBAYARAN LUNAS (Mobile Tab: 'history') -->
-        <div id="panel-history" data-mobile-tab="history" class="hidden lg:block bg-white rounded-2xl sm:rounded-3xl border border-slate-200/90 shadow-sm p-4 sm:p-6 space-y-4 animate-panel">
-          <div class="flex items-center justify-between gap-3">
-            <div class="flex items-center gap-2.5 min-w-0">
-              <div class="w-9 h-9 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-600 flex items-center justify-center shrink-0">
-                <i data-lucide="badge-check" class="w-5 h-5"></i>
+        <!-- Right Column: QRIS Card Preview -->
+        <div id="preview-column" data-mobile-tab="preview" class="hidden lg:block lg:col-span-5 lg:sticky lg:top-24 space-y-4 animate-panel">
+          
+          <div id="qris-card-container" class="bg-white rounded-3xl border border-slate-200 shadow-lg overflow-hidden transition-all relative">
+            <div id="card-header-bar" class="bg-gradient-to-r from-slate-950 via-blue-950 to-blue-700 px-5 sm:px-6 py-4 text-white flex items-center justify-between transition-colors">
+              <div>
+                <span class="text-[10px] uppercase tracking-widest font-bold opacity-80 block">Sistem Pembayaran Digital</span>
+                <span class="text-xl font-extrabold tracking-tight">QRIS</span>
               </div>
-              <div class="min-w-0">
-                <h2 class="text-sm sm:text-base font-bold text-slate-900">Riwayat Pembayaran Lunas</h2>
-                <p class="text-xs text-slate-500 truncate">Catatan transaksi lunas di perangkat ini.</p>
+              <div class="flex items-center gap-1.5">
+                <span id="crc-verified-pill" class="hidden text-[10px] font-bold px-2.5 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/30 text-emerald-200">
+                  CRC VALID
+                </span>
+                <span id="badge-type" class="text-xs font-bold px-3 py-1 rounded-full bg-white/15 backdrop-blur-sm">
+                  DINAMIS
+                </span>
               </div>
             </div>
-            <div class="flex items-center gap-1.5 shrink-0">
-              <span id="paid-count-badge" class="text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
-                0 Lunas
-              </span>
-              <button id="clear-paid-btn" type="button" onclick="clearPaidHistory()" class="hidden text-xs font-semibold text-slate-400 hover:text-red-600 active:text-red-600 transition px-2 py-1">
-                Hapus
+
+            <div class="p-5 sm:p-6 text-center space-y-4">
+              <div>
+                <h3 id="preview-merchant-name" class="text-base sm:text-lg font-extrabold text-slate-900 uppercase tracking-tight break-words">NAMA MERCHANT</h3>
+                <p id="preview-merchant-city" class="text-xs font-medium text-slate-500 uppercase mt-0.5">KOTA • NMID: -</p>
+              </div>
+
+              <div class="relative inline-block p-3.5 sm:p-4 bg-white rounded-2xl border-2 border-slate-100 shadow-inner">
+                <div id="qrcode-preview" class="w-[210px] h-[210px] sm:w-[220px] sm:h-[220px] flex items-center justify-center transition-opacity">
+                  <div class="text-center text-slate-400 space-y-2 px-2">
+                    <i data-lucide="qr-code" class="w-12 h-12 mx-auto opacity-30"></i>
+                    <p class="text-xs">Masukkan QRIS lalu klik Generate</p>
+                  </div>
+                </div>
+
+                <div id="paid-stamp-overlay" class="hidden absolute inset-0 rounded-2xl bg-white/90 backdrop-blur-[2px] flex flex-col items-center justify-center p-4">
+                  <div class="w-14 h-14 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mb-2 shadow-sm">
+                    <i data-lucide="check-circle-2" class="w-9 h-9"></i>
+                  </div>
+                  <span class="px-3.5 py-1 rounded-lg border-2 border-emerald-600 text-emerald-700 font-extrabold text-base tracking-wider uppercase -rotate-3 bg-emerald-50 shadow-sm">
+                    LUNAS
+                  </span>
+                  <p id="paid-timestamp-text" class="text-[11px] font-semibold text-slate-600 mt-2"></p>
+                </div>
+              </div>
+
+              <div id="preview-amount-box" class="bg-slate-50 rounded-2xl p-3.5 border border-slate-200/80 transition-colors">
+                <span id="preview-amount-label" class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider block">Total Pembayaran</span>
+                <span id="preview-amount-text" class="text-xl sm:text-2xl font-extrabold text-slate-900 mt-0.5 block">Nominal Bebas (Statis)</span>
+                <span id="preview-fee-text" class="text-xs font-medium text-emerald-600 hidden mt-0.5"></span>
+              </div>
+
+              <div class="pt-1">
+                <p class="text-[11px] text-slate-400 font-medium">Mendukung scan dari seluruh aplikasi pembayaran:</p>
+                <p class="text-[11px] sm:text-xs font-bold text-slate-600 mt-1 leading-relaxed">GoPay • OVO • DANA • ShopeePay • LinkAja • BCA • Mandiri • BRI • BNI • SeaBank</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="space-y-3">
+            <button id="mark-paid-btn" type="button" onclick="markAsPaid()" disabled class="w-full bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-200 disabled:text-slate-400 disabled:shadow-none disabled:cursor-not-allowed active:scale-[0.98] text-white font-bold py-3.5 px-4 rounded-xl shadow-md shadow-emerald-200/80 transition-all flex items-center justify-center gap-2 text-sm">
+              <i data-lucide="check-circle-2" class="w-5 h-5"></i>
+              <span>Tandai Lunas</span>
+            </button>
+
+            <button id="new-tx-btn" type="button" onclick="startNewTransaction()" class="hidden w-full bg-slate-900 hover:bg-slate-800 active:scale-[0.98] text-white font-bold py-3.5 px-4 rounded-xl shadow-sm transition-all flex items-center justify-center gap-2 text-sm">
+              <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+              <span>Transaksi Baru (Input Nominal Baru)</span>
+            </button>
+
+            <div class="grid grid-cols-2 gap-2.5 sm:gap-3">
+              <button type="button" onclick="downloadQRISCard()" class="col-span-2 bg-slate-900 hover:bg-slate-800 active:scale-[0.98] text-white font-semibold py-3.5 sm:py-3 px-4 rounded-xl shadow-sm transition-all flex items-center justify-center gap-2 text-sm">
+                <i data-lucide="download" class="w-4 h-4"></i>
+                Download Kartu QRIS (PNG)
+              </button>
+              <button type="button" onclick="copyPayload()" class="bg-white hover:bg-slate-50 active:scale-[0.98] text-slate-700 border border-slate-300 font-semibold py-3 sm:py-2.5 px-3 rounded-xl transition-all flex items-center justify-center gap-2 text-xs">
+                <i data-lucide="copy" class="w-4 h-4"></i>
+                <span id="copy-btn-text">Salin Kode</span>
+              </button>
+              <button type="button" onclick="sharePaymentLink()" class="bg-blue-700 hover:bg-blue-800 active:scale-[0.98] text-white font-semibold py-3 sm:py-2.5 px-3 rounded-xl transition-all flex items-center justify-center gap-2 text-xs">
+                <i data-lucide="share-2" class="w-4 h-4"></i>
+                <span id="share-btn-text">Bagikan Link</span>
               </button>
             </div>
           </div>
 
-          <div id="paid-history-list" class="space-y-2.5 max-h-[26rem] lg:max-h-72 overflow-y-auto pr-0.5"></div>
         </div>
-
       </div>
+    </main>
 
-      <!-- Right Column: QRIS Card Preview (Mobile Tab: 'preview' | Desktop: Sticky Right) -->
-      <div id="preview-column" data-mobile-tab="preview" class="hidden lg:block lg:col-span-5 lg:sticky lg:top-24 space-y-4 animate-panel">
-        
-        <!-- Printable QRIS Card -->
-        <div id="qris-card-container" class="bg-white rounded-3xl border border-slate-200 shadow-lg overflow-hidden transition-all relative">
-          <!-- Top Black-Blue Gradient Accent -->
-          <div id="card-header-bar" class="bg-gradient-to-r from-slate-950 via-blue-950 to-blue-700 px-5 sm:px-6 py-4 text-white flex items-center justify-between transition-colors">
-            <div>
-              <span class="text-[10px] uppercase tracking-widest font-bold opacity-80 block">Sistem Pembayaran Digital</span>
-              <span class="text-xl font-extrabold tracking-tight">QRIS</span>
-            </div>
-            <div class="flex items-center gap-1.5">
-              <span id="crc-verified-pill" class="hidden text-[10px] font-bold px-2.5 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/30 text-emerald-200">
-                CRC VALID
-              </span>
-              <span id="badge-type" class="text-xs font-bold px-3 py-1 rounded-full bg-white/15 backdrop-blur-sm">
-                DINAMIS
-              </span>
-            </div>
-          </div>
-
-          <!-- Merchant Info -->
-          <div class="p-5 sm:p-6 text-center space-y-4">
-            <div>
-              <h3 id="preview-merchant-name" class="text-base sm:text-lg font-extrabold text-slate-900 uppercase tracking-tight break-words">NAMA MERCHANT</h3>
-              <p id="preview-merchant-city" class="text-xs font-medium text-slate-500 uppercase mt-0.5">KOTA • NMID: -</p>
-            </div>
-
-            <!-- QR Box + Overlay Lunas -->
-            <div class="relative inline-block p-3.5 sm:p-4 bg-white rounded-2xl border-2 border-slate-100 shadow-inner">
-              <div id="qrcode-preview" class="w-[210px] h-[210px] sm:w-[220px] sm:h-[220px] flex items-center justify-center transition-opacity">
-                <div class="text-center text-slate-400 space-y-2 px-2">
-                  <i data-lucide="qr-code" class="w-12 h-12 mx-auto opacity-30"></i>
-                  <p class="text-xs">Masukkan QRIS lalu klik Generate</p>
-                </div>
-              </div>
-
-              <!-- Paid Stamp Overlay -->
-              <div id="paid-stamp-overlay" class="hidden absolute inset-0 rounded-2xl bg-white/90 backdrop-blur-[2px] flex flex-col items-center justify-center p-4">
-                <div class="w-14 h-14 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mb-2 shadow-sm">
-                  <i data-lucide="check-circle-2" class="w-9 h-9"></i>
-                </div>
-                <span class="px-3.5 py-1 rounded-lg border-2 border-emerald-600 text-emerald-700 font-extrabold text-base tracking-wider uppercase -rotate-3 bg-emerald-50 shadow-sm">
-                  LUNAS
-                </span>
-                <p id="paid-timestamp-text" class="text-[11px] font-semibold text-slate-600 mt-2"></p>
-              </div>
-            </div>
-
-            <!-- Amount Display -->
-            <div id="preview-amount-box" class="bg-slate-50 rounded-2xl p-3.5 border border-slate-200/80 transition-colors">
-              <span id="preview-amount-label" class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider block">Total Pembayaran</span>
-              <span id="preview-amount-text" class="text-xl sm:text-2xl font-extrabold text-slate-900 mt-0.5 block">Nominal Bebas (Statis)</span>
-              <span id="preview-fee-text" class="text-xs font-medium text-emerald-600 hidden mt-0.5"></span>
-            </div>
-
-            <!-- Supported Wallets -->
-            <div class="pt-1">
-              <p class="text-[11px] text-slate-400 font-medium">Mendukung scan dari seluruh aplikasi pembayaran:</p>
-              <p class="text-[11px] sm:text-xs font-bold text-slate-600 mt-1 leading-relaxed">GoPay • OVO • DANA • ShopeePay • LinkAja • BCA • Mandiri • BRI • BNI • SeaBank</p>
-            </div>
-          </div>
-        </div>
-
-        <!-- Action Buttons -->
-        <div class="space-y-3">
-          <!-- Tombol Tandai Lunas -->
-          <button id="mark-paid-btn" type="button" onclick="markAsPaid()" disabled class="w-full bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-200 disabled:text-slate-400 disabled:shadow-none disabled:cursor-not-allowed active:scale-[0.98] text-white font-bold py-3.5 px-4 rounded-xl shadow-md shadow-emerald-200/80 transition-all flex items-center justify-center gap-2 text-sm">
-            <i data-lucide="check-circle-2" class="w-5 h-5"></i>
-            <span>Tandai Lunas</span>
-          </button>
-
-          <!-- Tombol Transaksi Baru (Muncul setelah ditandai lunas) -->
-          <button id="new-tx-btn" type="button" onclick="startNewTransaction()" class="hidden w-full bg-slate-900 hover:bg-slate-800 active:scale-[0.98] text-white font-bold py-3.5 px-4 rounded-xl shadow-sm transition-all flex items-center justify-center gap-2 text-sm">
-            <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
-            <span>Transaksi Baru (Input Nominal Baru)</span>
-          </button>
-
-          <div class="grid grid-cols-2 gap-2.5 sm:gap-3">
-            <button type="button" onclick="downloadQRISCard()" class="col-span-2 bg-slate-900 hover:bg-slate-800 active:scale-[0.98] text-white font-semibold py-3.5 sm:py-3 px-4 rounded-xl shadow-sm transition-all flex items-center justify-center gap-2 text-sm">
-              <i data-lucide="download" class="w-4 h-4"></i>
-              Download Kartu QRIS (PNG)
-            </button>
-            <button type="button" onclick="copyPayload()" class="bg-white hover:bg-slate-50 active:scale-[0.98] text-slate-700 border border-slate-300 font-semibold py-3 sm:py-2.5 px-3 rounded-xl transition-all flex items-center justify-center gap-2 text-xs">
-              <i data-lucide="copy" class="w-4 h-4"></i>
-              <span id="copy-btn-text">Salin Kode</span>
-            </button>
-            <button type="button" onclick="sharePaymentLink()" class="bg-blue-700 hover:bg-blue-800 active:scale-[0.98] text-white font-semibold py-3 sm:py-2.5 px-3 rounded-xl transition-all flex items-center justify-center gap-2 text-xs">
-              <i data-lucide="share-2" class="w-4 h-4"></i>
-              <span id="share-btn-text">Bagikan Link</span>
-            </button>
-          </div>
-        </div>
-
+    <!-- Footer (Desktop) -->
+    <footer class="hidden lg:block border-t border-slate-200 bg-white py-6 mt-12">
+      <div class="max-w-6xl mx-auto px-4 sm:px-6 text-center text-xs text-slate-500">
+        Mastercard &amp; Visa — Login Admin SHA-256, Validasi Checksum CRC-16 &amp; Sinkronisasi Kode Sync Pribadi.
       </div>
-    </div>
-  </main>
+    </footer>
 
-  <!-- MODAL KODE SYNC PRIBADI (TANPA EMAIL / PASSWORD) -->
+    <!-- Mobile Bottom Navigation Bar -->
+    <nav id="mobile-bottom-nav" class="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200/90 shadow-[0_-4px_20px_rgba(15,23,42,0.06)] bottom-nav-safe">
+      <div class="grid grid-cols-4 gap-1 px-2 pt-2">
+        <button type="button" onclick="switchMobileTab('create')" data-nav-tab="create" class="mobile-nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-blue-800 bg-blue-50/90 font-bold transition-all active:scale-95">
+          <i data-lucide="sliders-horizontal" class="w-5 h-5 mb-0.5"></i>
+          <span class="text-[11px]">Buat QR</span>
+        </button>
+
+        <button type="button" onclick="switchMobileTab('preview')" data-nav-tab="preview" class="mobile-nav-btn relative flex flex-col items-center justify-center py-1.5 rounded-xl text-slate-500 font-medium transition-all active:scale-95">
+          <span id="nav-qr-dot" class="hidden absolute top-1.5 right-6 w-2 h-2 rounded-full bg-blue-700 ring-2 ring-white"></span>
+          <i data-lucide="qr-code" class="w-5 h-5 mb-0.5"></i>
+          <span class="text-[11px]">Kartu QR</span>
+        </button>
+
+        <button type="button" onclick="switchMobileTab('saved')" data-nav-tab="saved" class="mobile-nav-btn relative flex flex-col items-center justify-center py-1.5 rounded-xl text-slate-500 font-medium transition-all active:scale-95">
+          <span id="nav-saved-count" class="hidden absolute top-1 right-4 min-w-[16px] h-4 px-1 rounded-full bg-amber-500 text-white text-[9px] font-extrabold flex items-center justify-center">0</span>
+          <i data-lucide="bookmark" class="w-5 h-5 mb-0.5"></i>
+          <span class="text-[11px]">Tersimpan</span>
+        </button>
+
+        <button type="button" onclick="switchMobileTab('history')" data-nav-tab="history" class="mobile-nav-btn relative flex flex-col items-center justify-center py-1.5 rounded-xl text-slate-500 font-medium transition-all active:scale-95">
+          <span id="nav-paid-count" class="hidden absolute top-1 right-4 min-w-[16px] h-4 px-1 rounded-full bg-emerald-600 text-white text-[9px] font-extrabold flex items-center justify-center">0</span>
+          <i data-lucide="badge-check" class="w-5 h-5 mb-0.5"></i>
+          <span class="text-[11px]">Riwayat</span>
+        </button>
+      </div>
+    </nav>
+  </div>
+
+  <!-- MODAL KODE SYNC PRIBADI -->
   <div id="sync-modal" class="hidden fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
-    <!-- Backdrop -->
     <div onclick="closeSyncModal()" class="fixed inset-0 bg-slate-950/60 backdrop-blur-xs transition-opacity"></div>
 
-    <!-- Modal Card -->
     <div class="relative w-full sm:max-w-md bg-white rounded-t-3xl sm:rounded-3xl border border-slate-200 shadow-2xl p-5 sm:p-6 space-y-5 animate-panel z-10 pb-[calc(20px+var(--sab))] sm:pb-6">
       <div class="flex items-center justify-between">
         <div class="flex items-center gap-2.5">
@@ -503,7 +621,7 @@
           </div>
           <div>
             <h3 class="text-base font-bold text-slate-900">Kode Sync Pribadi</h3>
-            <p class="text-xs text-slate-500">Tanpa email &amp; tanpa daftar akun.</p>
+            <p class="text-xs text-slate-500">Sinkronkan daftar QRIS antar desktop.</p>
           </div>
         </div>
         <button type="button" onclick="closeSyncModal()" class="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition">
@@ -511,7 +629,6 @@
         </button>
       </div>
 
-      <!-- Tampilan Jika Kode Sync Sudah Aktif -->
       <div id="sync-active-view" class="hidden space-y-4">
         <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 space-y-1.5">
           <div class="flex items-center gap-2 text-emerald-800 font-bold text-xs">
@@ -535,10 +652,9 @@
         </div>
       </div>
 
-      <!-- Tampilan Form Input Kode Sync Pribadi -->
       <form id="sync-form-view" onsubmit="handleSyncCodeSubmit(event)" class="space-y-4">
         <div class="bg-slate-50 border border-slate-200/80 rounded-xl p-3 text-xs text-slate-600 leading-relaxed">
-          Buat satu kode unik rahasia milik Anda sendiri (misal: <span class="font-mono font-semibold text-slate-800">toko-ari-2026</span>), lalu masukkan kode yang sama saat membuka web ini di desktop lain.
+          Masukkan kode unik rahasia milik Anda sendiri (min. 6 karakter), lalu gunakan kode yang sama saat membuka web ini di desktop lain.
         </div>
 
         <div>
@@ -560,42 +676,68 @@
     </div>
   </div>
 
-  <!-- Footer (Desktop) -->
-  <footer class="hidden lg:block border-t border-slate-200 bg-white py-6 mt-12">
-    <div class="max-w-6xl mx-auto px-4 sm:px-6 text-center text-xs text-slate-500">
-      Mastercard &amp; Visa — Validasi Checksum CRC-16 &amp; Sinkronisasi Kode Sync Pribadi Lintas Perangkat.
+  <!-- MODAL PENGATURAN AKUN ADMIN (BUAT / UBAH USERNAME & PASSWORD + HASH SHA-256) -->
+  <div id="admin-settings-modal" class="hidden fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div onclick="closeAdminSettingsModal()" class="fixed inset-0 bg-slate-950/60 backdrop-blur-xs transition-opacity"></div>
+
+    <div class="relative w-full sm:max-w-lg bg-white rounded-t-3xl sm:rounded-3xl border border-slate-200 shadow-2xl p-5 sm:p-6 space-y-4 animate-panel z-10 pb-[calc(20px+var(--sab))] sm:pb-6 max-h-[90dvh] overflow-y-auto">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-slate-950 via-blue-950 to-blue-700 text-white flex items-center justify-center shrink-0">
+            <i data-lucide="user-cog" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h3 class="text-base font-bold text-slate-900">Pengaturan Kredensial Admin</h3>
+            <p class="text-xs text-slate-500">Buat username &amp; password baru lalu generate hash SHA-256.</p>
+          </div>
+        </div>
+        <button type="button" onclick="closeAdminSettingsModal()" class="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <form onsubmit="handleAdminCredentialsUpdate(event)" class="space-y-3.5">
+        <div>
+          <label for="new-admin-user" class="block text-xs font-semibold text-slate-700 mb-1">Username Admin Baru (Min. 3 Karakter)</label>
+          <input type="text" id="new-admin-user" required minlength="3" maxlength="40" oninput="updateGeneratedAdminHashes()" placeholder="Contoh: bos_toko" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600" />
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="new-admin-pass" class="block text-xs font-semibold text-slate-700 mb-1">Password Baru (Min. 6 Karakter)</label>
+            <input type="password" id="new-admin-pass" required minlength="6" maxlength="64" oninput="updateGeneratedAdminHashes()" placeholder="Password baru..." class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600" />
+          </div>
+          <div>
+            <label for="confirm-admin-pass" class="block text-xs font-semibold text-slate-700 mb-1">Konfirmasi Password</label>
+            <input type="password" id="confirm-admin-pass" required minlength="6" maxlength="64" placeholder="Ulangi password..." class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600" />
+          </div>
+        </div>
+
+        <!-- Hasil Hash SHA-256 untuk disalin ke kode GitHub agar permanen di semua browser -->
+        <div id="admin-hash-preview-box" class="hidden bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-bold text-slate-700">Kode Hash SHA-256 (Untuk Dipasang Permanen di GitHub):</span>
+            <button type="button" onclick="copyGeneratedAdminSnippet()" class="text-[11px] font-bold text-blue-700 hover:text-blue-900">Salin Kode</button>
+          </div>
+          <pre id="generated-admin-snippet" class="font-mono text-[10px] text-slate-700 bg-white p-2.5 rounded-lg border border-slate-200 overflow-x-auto whitespace-pre-wrap break-all"></pre>
+          <p class="text-[10px] text-slate-500">Tempelkan 2 baris konstanta di atas ke bagian <code class="font-mono">KONFIGURASI KREDENSIAL ADMIN</code> pada file <code class="font-mono">index.html</code> di GitHub agar berlaku permanen di semua perangkat.</p>
+        </div>
+
+        <p id="admin-update-msg" class="hidden text-xs font-semibold"></p>
+
+        <div class="flex items-center gap-2 pt-1">
+          <button type="submit" class="flex-1 bg-blue-700 hover:bg-blue-800 text-white font-bold py-2.5 px-4 rounded-xl text-xs transition">
+            Simpan di Browser Ini
+          </button>
+          <button type="button" onclick="resetAdminCredentialsToDefault()" class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold py-2.5 px-3 rounded-xl text-xs transition">
+            Reset Default
+          </button>
+        </div>
+      </form>
     </div>
-  </footer>
+  </div>
 
-  <!-- Mobile Bottom Navigation Bar (Android & iOS Native Feel) -->
-  <nav id="mobile-bottom-nav" class="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200/90 shadow-[0_-4px_20px_rgba(15,23,42,0.06)] bottom-nav-safe">
-    <div class="grid grid-cols-4 gap-1 px-2 pt-2">
-      <button type="button" onclick="switchMobileTab('create')" data-nav-tab="create" class="mobile-nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-blue-800 bg-blue-50/90 font-bold transition-all active:scale-95">
-        <i data-lucide="sliders-horizontal" class="w-5 h-5 mb-0.5"></i>
-        <span class="text-[11px]">Buat QR</span>
-      </button>
-
-      <button type="button" onclick="switchMobileTab('preview')" data-nav-tab="preview" class="mobile-nav-btn relative flex flex-col items-center justify-center py-1.5 rounded-xl text-slate-500 font-medium transition-all active:scale-95">
-        <span id="nav-qr-dot" class="hidden absolute top-1.5 right-6 w-2 h-2 rounded-full bg-blue-700 ring-2 ring-white"></span>
-        <i data-lucide="qr-code" class="w-5 h-5 mb-0.5"></i>
-        <span class="text-[11px]">Kartu QR</span>
-      </button>
-
-      <button type="button" onclick="switchMobileTab('saved')" data-nav-tab="saved" class="mobile-nav-btn relative flex flex-col items-center justify-center py-1.5 rounded-xl text-slate-500 font-medium transition-all active:scale-95">
-        <span id="nav-saved-count" class="hidden absolute top-1 right-4 min-w-[16px] h-4 px-1 rounded-full bg-amber-500 text-white text-[9px] font-extrabold flex items-center justify-center">0</span>
-        <i data-lucide="bookmark" class="w-5 h-5 mb-0.5"></i>
-        <span class="text-[11px]">Tersimpan</span>
-      </button>
-
-      <button type="button" onclick="switchMobileTab('history')" data-nav-tab="history" class="mobile-nav-btn relative flex flex-col items-center justify-center py-1.5 rounded-xl text-slate-500 font-medium transition-all active:scale-95">
-        <span id="nav-paid-count" class="hidden absolute top-1 right-4 min-w-[16px] h-4 px-1 rounded-full bg-emerald-600 text-white text-[9px] font-extrabold flex items-center justify-center">0</span>
-        <i data-lucide="badge-check" class="w-5 h-5 mb-0.5"></i>
-        <span class="text-[11px]">Riwayat</span>
-      </button>
-    </div>
-  </nav>
-
-  <!-- Toast Notification (Desktop & Mobile) -->
+  <!-- Toast Notification -->
   <div id="app-toast" class="hidden fixed bottom-24 lg:bottom-8 left-1/2 -translate-x-1/2 z-50 bg-slate-900/95 backdrop-blur-md text-white text-xs font-semibold px-4 py-2.5 rounded-full shadow-lg flex items-center gap-2 whitespace-nowrap animate-toast">
     <i id="app-toast-icon" data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400 shrink-0"></i>
     <span id="app-toast-text">Berhasil</span>
@@ -608,7 +750,259 @@
     lucide.createIcons();
 
     // ==========================================
-    // KONFIGURASI SUPABASE
+    // KONFIGURASI KREDENSIAL ADMIN (SHA-256)
+    // ==========================================
+    // Kredensial Default Bawaan:
+    // Username : admin
+    // Password : Password123!
+    // Anda dapat mengganti 2 nilai hash di bawah ini lewat menu "Admin" di dalam web:
+    const AUTH_SALT = 'mc_visa_admin_gate_v2:';
+    const DEFAULT_ADMIN_USER_HASH = '7f116f9cbe1c8b62ca8f29638107cc3969a7e7f8cd3ceed09c49df63e6e73b7c';
+    const DEFAULT_ADMIN_PASS_HASH = 'c4d7fe74253ee3d080861446f4f9e8d5337dab61b798716dc373ebe08591a4a7';
+
+    const CUSTOM_ADMIN_USER_KEY = 'mc_visa_custom_admin_user_v2';
+    const CUSTOM_ADMIN_PASS_KEY = 'mc_visa_custom_admin_pass_v2';
+    const AUTH_SESSION_KEY = 'mc_visa_admin_session_v2';
+
+    let failedLoginAttempts = 0;
+    let loginLockoutUntil = 0;
+    let lockoutTimerInterval = null;
+
+    async function computeAdminCredentialHash(type, rawValue) {
+      const normalized = type === 'user'
+        ? String(rawValue).trim().toLowerCase()
+        : String(rawValue);
+      const encoder = new TextEncoder();
+      const data = encoder.encode(`${AUTH_SALT}${type}:${normalized}`);
+      const hashBuffer = await crypto.subtle.digest('SHA-256', data);
+      const hashArray = Array.from(new Uint8Array(hashBuffer));
+      return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+    }
+
+    function getExpectedAdminHashes() {
+      const customUser = localStorage.getItem(CUSTOM_ADMIN_USER_KEY);
+      const customPass = localStorage.getItem(CUSTOM_ADMIN_PASS_KEY);
+      const isValidHex = (h) => typeof h === 'string' && /^[a-f0-9]{64}$/.test(h);
+      return {
+        userHash: isValidHex(customUser) ? customUser : DEFAULT_ADMIN_USER_HASH,
+        passHash: isValidHex(customPass) ? customPass : DEFAULT_ADMIN_PASS_HASH
+      };
+    }
+
+    function getSessionSignature(userHash, passHash) {
+      return `${userHash}:${passHash}`;
+    }
+
+    function toggleSecretVisibility(inputId, iconId) {
+      const input = document.getElementById(inputId);
+      const icon = document.getElementById(iconId);
+      if (!input) return;
+      if (input.type === 'password') {
+        input.type = 'text';
+        if (icon) icon.setAttribute('data-lucide', 'eye-off');
+      } else {
+        input.type = 'password';
+        if (icon) icon.setAttribute('data-lucide', 'eye');
+      }
+      lucide.createIcons();
+    }
+
+    function unlockApplicationUI() {
+      const { userHash, passHash } = getExpectedAdminHashes();
+      sessionStorage.setItem(AUTH_SESSION_KEY, getSessionSignature(userHash, passHash));
+      document.getElementById('admin-login-screen').classList.add('hidden');
+      document.getElementById('app-protected-shell').classList.remove('hidden');
+      document.getElementById('admin-password-input').value = '';
+      lucide.createIcons();
+    }
+
+    function lockApplication() {
+      triggerHaptic(15);
+      sessionStorage.removeItem(AUTH_SESSION_KEY);
+      document.getElementById('app-protected-shell').classList.add('hidden');
+      document.getElementById('admin-login-screen').classList.remove('hidden');
+      document.getElementById('admin-login-error').classList.add('hidden');
+      const passInput = document.getElementById('admin-password-input');
+      passInput.value = '';
+      passInput.type = 'password';
+      setTimeout(() => document.getElementById('admin-username-input')?.focus(), 100);
+      showToast('Anda telah keluar dari sesi admin');
+    }
+
+    function startLockoutCountdown() {
+      const errEl = document.getElementById('admin-login-error');
+      const submitBtn = document.getElementById('admin-login-submit');
+      const userInput = document.getElementById('admin-username-input');
+      const passInput = document.getElementById('admin-password-input');
+
+      submitBtn.disabled = true;
+      userInput.disabled = true;
+      passInput.disabled = true;
+      errEl.classList.remove('hidden');
+
+      clearInterval(lockoutTimerInterval);
+      lockoutTimerInterval = setInterval(() => {
+        const remainingSec = Math.ceil((loginLockoutUntil - Date.now()) / 1000);
+        if (remainingSec <= 0) {
+          clearInterval(lockoutTimerInterval);
+          submitBtn.disabled = false;
+          userInput.disabled = false;
+          passInput.disabled = false;
+          errEl.classList.add('hidden');
+          userInput.focus();
+        } else {
+          errEl.textContent = `Terlalu banyak percobaan gagal. Coba lagi dalam ${remainingSec} detik.`;
+        }
+      }, 250);
+    }
+
+    async function handleAdminLogin(e) {
+      e.preventDefault();
+      if (Date.now() < loginLockoutUntil) return;
+
+      const userInput = document.getElementById('admin-username-input');
+      const passInput = document.getElementById('admin-password-input');
+      const errEl = document.getElementById('admin-login-error');
+      const cardEl = document.getElementById('admin-login-card');
+
+      const rawUser = userInput.value.trim();
+      const rawPass = passInput.value;
+
+      if (!rawUser || !rawPass) return;
+
+      try {
+        const [enteredUserHash, enteredPassHash] = await Promise.all([
+          computeAdminCredentialHash('user', rawUser),
+          computeAdminCredentialHash('pass', rawPass)
+        ]);
+        const { userHash, passHash } = getExpectedAdminHashes();
+
+        if (enteredUserHash === userHash && enteredPassHash === passHash) {
+          failedLoginAttempts = 0;
+          errEl.classList.add('hidden');
+          triggerHaptic(20);
+          unlockApplicationUI();
+          showToast('Selamat datang, Admin!');
+        } else {
+          failedLoginAttempts += 1;
+          triggerHaptic(35);
+          passInput.value = '';
+          cardEl.classList.remove('animate-shake');
+          void cardEl.offsetWidth;
+          cardEl.classList.add('animate-shake');
+
+          if (failedLoginAttempts >= 5) {
+            loginLockoutUntil = Date.now() + 30000;
+            failedLoginAttempts = 0;
+            startLockoutCountdown();
+          } else {
+            errEl.textContent = `Username atau password salah (Percobaan ${failedLoginAttempts}/5).`;
+            errEl.classList.remove('hidden');
+            passInput.focus();
+          }
+        }
+      } catch (err) {
+        errEl.textContent = 'Browser tidak mendukung enkripsi SHA-256. Pastikan halaman dibuka melalui HTTPS.';
+        errEl.classList.remove('hidden');
+      }
+    }
+
+    // Pengaturan Akun Admin & Generator Hash SHA-256
+    function openAdminSettingsModal() {
+      triggerHaptic(10);
+      document.getElementById('new-admin-user').value = '';
+      document.getElementById('new-admin-pass').value = '';
+      document.getElementById('confirm-admin-pass').value = '';
+      document.getElementById('admin-hash-preview-box').classList.add('hidden');
+      document.getElementById('admin-update-msg').classList.add('hidden');
+      document.getElementById('admin-settings-modal').classList.remove('hidden');
+    }
+
+    function closeAdminSettingsModal() {
+      document.getElementById('admin-settings-modal').classList.add('hidden');
+    }
+
+    async function updateGeneratedAdminHashes() {
+      const uVal = document.getElementById('new-admin-user').value.trim();
+      const pVal = document.getElementById('new-admin-pass').value;
+      const box = document.getElementById('admin-hash-preview-box');
+      const snippetEl = document.getElementById('generated-admin-snippet');
+
+      if (uVal.length >= 3 && pVal.length >= 6) {
+        const [uHash, pHash] = await Promise.all([
+          computeAdminCredentialHash('user', uVal),
+          computeAdminCredentialHash('pass', pVal)
+        ]);
+        snippetEl.textContent = `const DEFAULT_ADMIN_USER_HASH = '${uHash}';\nconst DEFAULT_ADMIN_PASS_HASH = '${pHash}';`;
+        box.classList.remove('hidden');
+      } else {
+        box.classList.add('hidden');
+      }
+    }
+
+    function copyGeneratedAdminSnippet() {
+      const text = document.getElementById('generated-admin-snippet').textContent;
+      if (!text) return;
+      navigator.clipboard.writeText(text);
+      showToast('Kode hash SHA-256 berhasil disalin!');
+    }
+
+    async function handleAdminCredentialsUpdate(e) {
+      e.preventDefault();
+      const newUser = document.getElementById('new-admin-user').value.trim();
+      const newPass = document.getElementById('new-admin-pass').value;
+      const confirmPass = document.getElementById('confirm-admin-pass').value;
+      const msgEl = document.getElementById('admin-update-msg');
+
+      if (newUser.length < 3) {
+        msgEl.textContent = 'Username minimal 3 karakter.';
+        msgEl.className = 'text-xs font-semibold text-red-600';
+        msgEl.classList.remove('hidden');
+        return;
+      }
+
+      if (newPass.length < 6) {
+        msgEl.textContent = 'Password minimal 6 karakter.';
+        msgEl.className = 'text-xs font-semibold text-red-600';
+        msgEl.classList.remove('hidden');
+        return;
+      }
+
+      if (newPass !== confirmPass) {
+        msgEl.textContent = 'Konfirmasi password tidak cocok.';
+        msgEl.className = 'text-xs font-semibold text-red-600';
+        msgEl.classList.remove('hidden');
+        return;
+      }
+
+      const [uHash, pHash] = await Promise.all([
+        computeAdminCredentialHash('user', newUser),
+        computeAdminCredentialHash('pass', newPass)
+      ]);
+
+      localStorage.setItem(CUSTOM_ADMIN_USER_KEY, uHash);
+      localStorage.setItem(CUSTOM_ADMIN_PASS_KEY, pHash);
+      sessionStorage.setItem(AUTH_SESSION_KEY, getSessionSignature(uHash, pHash));
+
+      msgEl.textContent = `Username "${newUser}" & password baru tersimpan di browser ini! Salin kode hash di atas jika ingin memperbarui file index.html di GitHub.`;
+      msgEl.className = 'text-xs font-semibold text-emerald-600';
+      msgEl.classList.remove('hidden');
+      showToast('Kredensial admin berhasil diperbarui');
+    }
+
+    function resetAdminCredentialsToDefault() {
+      localStorage.removeItem(CUSTOM_ADMIN_USER_KEY);
+      localStorage.removeItem(CUSTOM_ADMIN_PASS_KEY);
+      sessionStorage.setItem(AUTH_SESSION_KEY, getSessionSignature(DEFAULT_ADMIN_USER_HASH, DEFAULT_ADMIN_PASS_HASH));
+      const msgEl = document.getElementById('admin-update-msg');
+      msgEl.textContent = 'Kredensial dikembalikan ke default kode sumber (index.html).';
+      msgEl.className = 'text-xs font-semibold text-blue-700';
+      msgEl.classList.remove('hidden');
+      showToast('Kredensial direset ke default');
+    }
+
+    // ==========================================
+    // KONFIGURASI SUPABASE (KODE SYNC PRIBADI)
     // ==========================================
     const SUPABASE_URL = 'https://rlntthvxzxsdkvhrsdtu.supabase.co';
     const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJsbnR0aHZ4enhzZGt2aHJzZHR1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYwMjM5MTMsImV4cCI6MjExMTU5OTkxM30.XvJr5sNDX9FV8Qy_aPPZdRn6trPXLujzADLI9Sm8jKk';
@@ -619,14 +1013,13 @@
     const PAID_HISTORY_KEY = 'qris_generator_paid_history_v1';
     const SYNC_CODE_STORAGE_KEY = 'qris_personal_sync_code_v1';
 
-    // Batas keamanan transaksi & struktur payload
     const SECURITY_LIMITS = Object.freeze({
       MAX_PAYLOAD_LENGTH: 512,
       MIN_PAYLOAD_LENGTH: 30,
-      MAX_AMOUNT_IDR: 100000000, // Rp 100.000.000
-      MAX_FIXED_FEE_IDR: 10000000, // Rp 10.000.000
+      MAX_AMOUNT_IDR: 100000000,
+      MAX_FIXED_FEE_IDR: 10000000,
       MAX_PERCENT_FEE: 100,
-      MAX_IMAGE_FILE_BYTES: 10 * 1024 * 1024, // 10 MB
+      MAX_IMAGE_FILE_BYTES: 10 * 1024 * 1024,
       MAX_SAVED_ITEMS: 50,
       MAX_HISTORY_ITEMS: 200
     });
@@ -645,17 +1038,12 @@
     let activeMobileTab = 'create';
     let toastTimer = null;
 
-    // State Kode Sync Pribadi
     let activeSyncCode = '';
     let activeSyncHash = '';
     let cloudSavedCache = [];
 
-    // Sample valid static QRIS string
     const SAMPLE_QRIS = "00020101021126610014COM.GO-JEK.WWW01189360091430000000000210G0000000000303UMI51440014ID.CO.QRIS.WWW0215ID10200300400500303UMI5204581253033605802ID5914WARUNG DIGITAL6013JAKARTA PUSAT6105101106304";
 
-    // ==========================================
-    // MODUL KEAMANAN & SANITASI DATA
-    // ==========================================
     function sanitizeMerchantText(str, fallback = '') {
       if (typeof str !== 'string') return fallback;
       const cleaned = str
@@ -667,7 +1055,7 @@
     }
 
     function escapeHTML(str) {
-      return String(str).replace(/[&<>"'/]/g, m => ({
+      return String(str).replace(/[&<>"'\/]/g, m => ({
         '&': '&amp;',
         '<': '&lt;',
         '>': '&gt;',
@@ -681,7 +1069,6 @@
       return typeof str === 'string' && /^[A-Za-z0-9+/=]+$/.test(str) && str.length <= 1024;
     }
 
-    // Hash SHA-256 untuk Kode Sync Pribadi
     async function hashSyncCode(rawCode) {
       const normalized = rawCode.trim();
       const encoder = new TextEncoder();
@@ -692,7 +1079,7 @@
     }
 
     // ==========================================
-    // KODE SYNC PRIBADI CONTROLLER (TANPA AKUN)
+    // KODE SYNC PRIBADI CONTROLLER
     // ==========================================
     function openSyncModal() {
       triggerHaptic(10);
@@ -788,7 +1175,7 @@
         activeSyncHash = '';
         localStorage.removeItem(SYNC_CODE_STORAGE_KEY);
         updateSyncModalUI();
-        errEl.textContent = err.message || 'Gagal terhubung ke server Supabase. Pastikan query SQL sudah dijalankan.';
+        errEl.textContent = err.message || 'Gagal terhubung ke server Supabase.';
         errEl.classList.remove('hidden');
       } finally {
         submitBtn.disabled = false;
@@ -1033,7 +1420,6 @@
       return `${tag}${len}${value}`;
     }
 
-    // Normalisasi payload QRIS menjadi template bersih (statis tanpa nominal/fee)
     function normalizeStaticTemplatePayload(rawPayload) {
       const { tags, parseError } = parseTLVStrict(rawPayload);
       if (parseError || tags.length === 0) return rawPayload;
@@ -1051,9 +1437,6 @@
       return base + calculateCRC16(base);
     }
 
-    // ==========================================
-    // TRANSFORMASI SUB-TAG KRITERIA (UMI -> UKE)
-    // ==========================================
     function transformMerchantAccountSubTags(tagValue, mode) {
       const { tags: subTags, parseError } = parseTLVStrict(tagValue);
       if (parseError || subTags.length === 0) {
@@ -1074,9 +1457,6 @@
       return { newValue: updatedSubTags.join('') };
     }
 
-    // ==========================================
-    // VALIDASI CHECKSUM CRC-16 & INTEGRITAS QRIS
-    // ==========================================
     function validateStaticQRIS(raw) {
       const errors = [];
       const warnings = [];
@@ -1716,7 +2096,6 @@
       const customLabel = sanitizeMerchantText(rawLabel, currentMerchantName).slice(0, 60);
       const cleanTemplatePayload = normalizeStaticTemplatePayload(currentFinalPayload);
 
-      // Simpan ke Supabase Cloud jika Kode Sync Pribadi aktif
       if (activeSyncHash) {
         const saveBtn = document.getElementById('save-qris-main-btn');
         if (saveBtn) saveBtn.disabled = true;
@@ -1752,7 +2131,6 @@
         return;
       }
 
-      // Simpan ke LocalStorage jika mode lokal perangkat
       const list = getSavedQRIS();
       const newId = Date.now().toString();
       const newEntry = {
@@ -1913,7 +2291,7 @@
     }
 
     // ==========================================
-    // RIWAYAT PEMBAYARAN LUNAS (LOCALSTORAGE)
+    // RIWAYAT PEMBAYARAN LUNAS
     // ==========================================
     function getPaidHistory() {
       try {
@@ -2150,7 +2528,6 @@
       showToast('Kartu QRIS (PNG) diunduh!');
     }
 
-    // Drag & Drop support pada Desktop
     const dropzoneEl = document.getElementById('dropzone');
     ['dragenter', 'dragover'].forEach(evtName => {
       dropzoneEl.addEventListener(evtName, e => {
@@ -2171,13 +2548,25 @@
       }
     });
 
-    // Initialization on page load
+    // ==========================================
+    // INISIALISASI SAAT HALAMAN DIMUAT
+    // ==========================================
     window.addEventListener('DOMContentLoaded', async () => {
+      const { userHash, passHash } = getExpectedAdminHashes();
+      const expectedSig = getSessionSignature(userHash, passHash);
+      const sessionSig = sessionStorage.getItem(AUTH_SESSION_KEY);
+
+      if (sessionSig && sessionSig === expectedSig) {
+        unlockApplicationUI();
+      } else {
+        sessionStorage.removeItem(AUTH_SESSION_KEY);
+        setTimeout(() => document.getElementById('admin-username-input')?.focus(), 120);
+      }
+
       renderSavedQRISList();
       renderPaidHistoryList();
       switchMobileTab('create');
 
-      // Pulihkan Kode Sync Pribadi jika pernah dihubungkan di perangkat ini
       const savedSyncCode = localStorage.getItem(SYNC_CODE_STORAGE_KEY);
       if (savedSyncCode && savedSyncCode.length >= 6) {
         try {
